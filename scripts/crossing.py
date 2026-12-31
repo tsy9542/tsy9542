@@ -7,16 +7,21 @@ There are no external assets, network requests or scripts in the SVGs.
 
 import json
 import math
+import re
 import sys
 from html import escape
 from pathlib import Path
 
-WIDTH, HEIGHT = 1080, 348
+# One illustration occupies a quarter of the strip. Keep the full design
+# coordinates so the type and thin strokes also scale well on HiDPI screens.
+WIDTH, HEIGHT = 4320, 348
+SCALE = 4
 SECONDS = 16
 CENTER = WIDTH / 2
-PITCH = 32
-HORIZON = 270
-PERSPECTIVE = 0.00185
+FAMILY_LEFT = CENTER - 540
+ROAD_SECONDS = SECONDS * 2
+HORIZON = 260
+PERSPECTIVE = 0.00067
 INK = "#000"
 PAPER = "#fff"
 POSE = []
@@ -82,40 +87,40 @@ def art(rows, left, top, w=8, h=13, ink=INK, paper=PAPER, stroke=0.55):
 
 
 BIG_HEAD = [
-    "                        .+%@@@%+.",
-    "                      .#@  ## #####.",
-    "                     +####  M#  ###M+",
-    "                     ####M#     M###M",
-    "                     M#####     M###M",
-    "                     %#####M  M#####%",
-    "                      ######///###M%",
+    "                        .:+%@@@%+:.",
+    "                      .+M@  M@  #@@%,",
+    "                     .M@@@%  M@  %@@@*",
+    "                     *@@@@@      #@@@M",
+    "                     M@@@@:       M@@M",
+    "                     #@@@#+.     .%@@%",
+    "                     .%@@@M%///#@@@@%",
 ]
 BIG_BODY = [
-    "                .-+#############+.",
-    "            .+#####################",
-    "          .%M######################%",
-    " __      :###    v    v    ########M",
-    " \\@@*++*############%####  #########:",
-    "  '%M#%M####*.         .*  ########M",
-    " '=+#######MM%*=======*###########M:",
-    '     "~%M########################M+',
-    "          '*MM###############MM*-'",
-    '              "*%@@@@@@@@%*"',
+    "                 .:=+%M@@@@@@@@@%+.",
+    "             .+%M@@@@@@@@@@@@@@@@@M:",
+    "           .%@@@M%#MMMMM###%@@@@@@@@*",
+    " .__     .+M@@@% v %###% v %  M@@@@@M",
+    "  \\@%*+*M@@@M%##MM######MM%  M@@@@@@@",
+    "  .%@@M@@@M%*=+########+=*  #@@@@@@@M",
+    "   '+=#M@@@@@#*:.      .-*%M@@@@@@@@*",
+    "        '+%MMM@@@@@@@@@@@@@@@@@@@M+",
+    "           '=%@@@@@@@@@@@@@@@@@@%:'",
+    "                '*%MMMMMMMM%*'",
 ]
 SMALL_HEAD = [
-    "      ,>~^\\^._",
-    "     .###  ####*",
-    "     ######    #%",
-    "     M#####    #M",
-    "      ######//##:",
+    "      .%>^\\^._",
+    "     +M@@  %@@@*",
+    "     %@@@M     M%",
+    "     M@@@@     M@",
+    "     +%@@@@%//@@+",
 ]
 SMALL_BODY = [
-    "    .+#########.",
-    "\\*=%############.",
-    " \\###  v  ######%",
-    ".=#*.    .* ####M",
-    "  '*MM#######MM*",
-    "     '\"=@@@*\"'",
+    "    .+M@@@@@@@#.",
+    "\\%+M@@@@@@@@@@@M.",
+    " *@@# v ###  @@@M",
+    ".+@@M%-. .-*@@@@%",
+    "  '+M@@@@@@@@@M*",
+    "     '*%@@@%*'",
 ]
 APPLE = [
     "     \\  ,#@'",
@@ -130,7 +135,27 @@ APPLE = [
 
 
 def drawing(rows, left, top, w=8, h=13):
-    return "".join(art(rows, left, top, w, h))
+    # Bind dense runs of characters together with an undertone so the
+    # feathers hold their shape even at a few device pixels per line.
+    paper, letters = art(rows, left, top, w, h, stroke=1.0)
+    tone = ""
+    for row, chars in enumerate(rows):
+        for run in re.finditer(r"[@M]+|[#%]+", chars):
+            shade = "#858585" if run[0][0] in "@M" else "#ccc"
+            tone += rect(left + run.start() * w, top + row * h, len(run[0]) * w, h + 0.5, shade, 3)
+    return paper + tone + letters
+
+
+def bill(adult):
+    # A fine bill that narrows toward the tip, built from three runs of type.
+    width = 11.5 if adult else 9.6
+    strokes = ("=====", "====", "===>") if adult else ("===", "==", "=>")
+    x, result = -5, ""
+    for run, height in zip(strokes, (21, 17, 13) if adult else (16, 14, 11)):
+        bed = rect(x, -height * 0.38, width * len(run), height * 0.76, "#555", 3)
+        result += bed + line(run, x, -height * 0.53, width, height, stroke=1.5)
+        x += width * len(run) - 0.4
+    return result
 
 
 def plumage(i):
@@ -139,14 +164,15 @@ def plumage(i):
         left, top = -22 * 8, -228
         body = drawing(BIG_BODY, left, top + 5 * 13)
         head = drawing(BIG_HEAD, left, top)
-        head += put(drawing(["============>"], -6, -10, 11.6, 20), 118, -170, 1, 31)
-        eye_x, eye_y, size = 39.5, -190, 1
+        head += put(bill(True), 118, -170, 1, 31)
+        eye_x, eye_y, size = 33, -194, 1.26
     else:
         left, top = -9 * 8, -137
         body = drawing(SMALL_BODY, left, top + 3 * 13)
-        head = drawing(SMALL_HEAD, left, top)
-        head += put(drawing(["======>"], -3, -7, 9.5, 15), 62, -95, 1, 21)
-        eye_x, eye_y, size = 17, -112, 0.78
+        feather = SMALL_HEAD if i == 1 else ["      .-\\/v:._", *SMALL_HEAD[1:]]
+        head = drawing(feather, left, top)
+        head += put(bill(False), 62, -95, 1, 21)
+        eye_x, eye_y, size = 11, -114, 0.94
     times = [[0.12, 0.543, 0.591, 0.885], [0.225, 0.485, 0.726], [0.046, 0.335, 0.636, 0.947]][i]
     keys = [(0, "scaleY(1)")]
     for t in times:
@@ -160,8 +186,10 @@ def plumage(i):
         )
     name = "blink" + str(i)
     anim(name, keys + [(1, "scaleY(1)")])
-    pupil = line("O", 4, -17, 28, 30, stroke=7)
-    pupil += line(".", 9, -14, 12, 15, PAPER, stroke=2)
+    pupil = line("O", 4, -17, 28, 30, PAPER, stroke=14)
+    pupil += line("O", 4, -17, 28, 30, stroke=7)
+    pupil += line(".", 7, -16, 13, 15, PAPER, stroke=3)
+    pupil += line(".", 18, -4, 9, 9, PAPER, stroke=1.6)
     head += put(group(pupil, name), eye_x, eye_y + 14 * size, size)
     return group(body, "chest" + str(i)) + group(head, "face" + str(i))
 
@@ -170,7 +198,7 @@ def factor(y):
     return 1 + (y - HORIZON) * PERSPECTIVE
 
 
-def locomotion(i, weeks):
+def locomotion(i):
     """Track a family over a moving floor. During stance a toe and its
     paving stone have the same velocity. During swing the toe clears the road.
     The body rocks farther than the head, as in a woodcock's rocking gait.
@@ -179,10 +207,12 @@ def locomotion(i, weeks):
     baseline = [280, 263, 294][i]
     scale = [1, 1.08, 0.93][i]
     stride_count = [28, 44, 48][i]
-    distance = PITCH * weeks * factor(baseline) / scale
+    distance = WIDTH * (SECONDS / ROAD_SECONDS) * factor(baseline) / scale
     stride = distance / stride_count
     origin = [750, 411, 165][i]
     keys = {k: [] for k in ("bird", "chest", "face", "footL", "footR", "shinL", "shinR")}
+    prints = []
+    previous = 0.0
     frames = stride_count * 8
     for sample in range(frames + 1):
         t = sample / frames
@@ -203,6 +233,13 @@ def locomotion(i, weeks):
         if i:
             for when in [0.168, 0.51, 0.629] if i == 1 else [0.106, 0.25, 0.282, 0.556, 0.842]:
                 hop += (14 + 5 * i) * max(0, 1 - ((t - when) / 0.013) ** 2)
+        # The last chick leaves a faint track. Sample the end of each
+        # stance once, alternating sides and skipping the airborne steps.
+        if i == 2 and sample and int(progress) > int(previous) and not hop:
+            side = 1 if int(progress) % 2 else -1
+            lift_x = x + scale * ((-0.52 - progress % 1) * stride + side * 6 + 10)
+            prints.append((t, lift_x, side))
+        previous = progress
         dx = -(12.5 if adult else 7.1) * bounce
         dy = (6.4 if adult else 5.1) * back - hop
         pitch = -3.1 * bounce if adult else -4.5 * bounce
@@ -237,19 +274,42 @@ def locomotion(i, weeks):
         elif name == "chest":
             pivot = (0, -100) if adult else (0, -55)
         anim(name + str(i), sequence, pivot=pivot)
-    return origin, baseline, scale
+    return origin, baseline, scale, prints
 
 
-def bird(i, weeks):
-    x, y, scale = locomotion(i, weeks)
-    shin = "".join(art(["|"] * 4, -6, 0, 12, 12.5, stroke=1.4))
-    toes = "".join(art(["\\__"], -4, -8, 8 if i else 10, 12, stroke=1.6))
-    layers = []
+def footprints(prints, baseline):
+    """Fade the Y-shaped toe prints as their paving stones scroll past."""
+    if not prints:
+        return ""
+    lifetime = 2 / SECONDS
+    travel = WIDTH * factor(baseline) * 2 / ROAD_SECONDS
+    MOTION.append(
+        f"@keyframes print{{0%{{transform:translateX(0);opacity:.67}}"
+        f"{100 * lifetime}%,100%{{transform:translateX(-{n(travel)}px);opacity:0}}}}"
+        f".print{{animation:print {SECONDS}s linear infinite}}"
+    )
+    track = ""
+    for t, x, side in prints:
+        mark = put(line("Y", -10, -12, 20, 23, stroke=1.7), x, 6 * side, 1, 90 + side * 15)
+        track += group(mark, "print", f'opacity="0" style="animation-delay:{n((t - 1) * SECONDS)}s"')
+    return track
+
+
+def bird(i):
+    x, y, scale, prints = locomotion(i)
+    shin = "".join(art(["|"] * 4, -6, 0, 12, 12.5, stroke=3.4))
+    toes = put(
+        line("\\_", -4, -7, 14, 11, stroke=3.4) + put(line("_", 0, -6, 19, 10, stroke=3.8), 2, 1, 1, -19),
+        scale=0.79 if i else 1,
+    )
+    shadow = "  .-=----==---=-. " if i else " .:-====-=========-====-:. "
+    layers = [line(shadow, -4 * len(shadow), 1, 8, 13, "#919191")]
     for side in ("R", "L"):
         layers.append(group(shin, "shin" + side + str(i)))
         layers.append(group(toes, "foot" + side + str(i)))
     layers.append(plumage(i))
-    return put(group("".join(layers), "bird" + str(i)), x, y, scale)
+    trail = put(footprints(prints, y), x, y) if prints else ""
+    return trail + put(group("".join(layers), "bird" + str(i)), x, y, scale)
 
 
 def road(calendar):
@@ -260,35 +320,35 @@ def road(calendar):
     ]
     levels = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
     symbols = ["..", "::", "++", "##", "@@", "--"]
-    colors = ["#bcbcbc", "#858585", "#676767", "#333", "#111", "#cfcfcf"]
-    paint = ["#ededed", "#e4e4e4", "#ddd", "#d4d4d4", "#ccc", "#f7f7f7"]
-    bounds = [189, 205, 223, 243, 265, 289, 316, 345]
+    colors = ["#bbb", "#777", "#555", "#333", "#fff", "#ccc"]
+    paint = ["#eaeaea", "#cecece", "#b0b0b0", "#939393", "#555", "#f6f6f6"]
+    bounds = [165, 185, 207, 231, 257, 284, 313, 345]
     defs, rows = "", ""
     for row in range(7):
         top, bottom = bounds[row : row + 2]
         y = (top + bottom) * 0.5
-        pitch = PITCH * factor(y)
+        pitch = WIDTH / len(weeks) * factor(y)
         band = ""
         for col, week in enumerate(weeks):
             # Empty dates form zebra stripes. Never paint over a contribution.
             level = levels.index(week.get(row, "NONE"))
             if level == 0 and (col * 9 / len(weeks)) % 1 < 0.47:
                 level = 5
-            x = (col - len(weeks) + 7) * pitch
-            width, height = pitch - 3, bottom - top - 3
-            band += rect(x + 1.5, top + 1.5, width, height, paint[level], 2)
+            x = (col - len(weeks) + 10) * pitch
+            width, height = pitch - 5, bottom - top - 5
+            band += rect(x + 2.5, top + 2.5, width, height, paint[level], 5)
             band += line(
                 symbols[level],
-                x + pitch * 0.19,
+                x + pitch * 0.31,
                 y - height * 0.37,
-                pitch * 0.31,
+                pitch * 0.19,
                 height * 0.74,
                 colors[level],
             )
         name = f"day{row}"
         defs += group(band, attrs=f'id="{name}"')
         distance = pitch * len(weeks)
-        anim("road" + str(row), [(0, move(CENTER)), (1, move(CENTER - distance))])
+        anim("road" + str(row), [(0, move(CENTER)), (1, move(CENTER - distance))], duration=ROAD_SECONDS)
         copies = "".join(f'<use xlink:href="#{name}" x="{n(j * distance)}"/>' for j in (0, 1, 2))
         rows += group(copies, "road" + str(row))
     return defs, rows
@@ -317,8 +377,9 @@ def inversion():
         (3.64, 588, 130, 2.77, 345),
         (3.86, 551, 166, 5.06, 373),
         (4.1, 522, 176, 10.8, 404),
-        (4.39, 504, 181, 24, 438),
-        (13.98, 504, 181, 24, 438),
+        (4.39, 504, 181, 23, 438),
+        (4.89, 504, 181, 115, 450),
+        (13.98, 504, 181, 115, 450),
         (13.981, 378, -90, 0.55, 86),
         (14.6, 378, -90, 0.55, 86),
         (15.15, 355, 1, 0.59, 40),
@@ -343,8 +404,9 @@ def inversion():
         (11.47, 552, 140, 2.9, 411),
         (11.82, 541, 159, 6.2, 468),
         (12.16, 540, 177, 12, 522),
-        (12.51, 537, 181, 26, 558),
-        (13.98, 537, 181, 26, 558),
+        (12.51, 537, 181, 23, 558),
+        (13.01, 537, 181, 115, 561),
+        (13.98, 537, 181, 115, 561),
         (13.981, 279, -77, 0.6, 38),
         (16, 279, -77, 0.6, 38),
     ]
@@ -352,7 +414,13 @@ def inversion():
     # the two oversized end poses and the offscreen starting poses.
     layers = ""
     for name, poses in (("appleA", first), ("appleB", second)):
-        frames = [(t / SECONDS, move(x, y, angle) + f" scale({s})") for t, x, y, s, angle in poses]
+        # Only the last part of each wipe expands to the full width.
+        # Keep the layer shallow to avoid rasterizing a huge offscreen fruit.
+        frames = []
+        for t, x, y, s, angle in poses:
+            stretch = max(1, s / 23)
+            pose = f"translate({x}px,{y}px) scaleX({stretch}) rotate({angle}deg) scale({min(s, 23)})"
+            frames.append((t / SECONDS, pose))
         anim(name, frames)
         _, letters = art(APPLE, -54, -55, 8.5, 13.5, PAPER, None)
         # Leave a notch between the two lobes when the fruit fills the screen.
@@ -375,7 +443,19 @@ def inversion():
             ],
             prop="opacity",
         )
-        layers += group(group(blocks, name + "fill") + letters, name + " negative")
+        layers += group(group(blocks, name + "fill") + group(letters, name + "type"), name + " negative")
+        anim(
+            name + "type",
+            [
+                (0, "1"),
+                (end / SECONDS, "1"),
+                ((end + 0.05) / SECONDS, "0"),
+                (13.98 / SECONDS, "0"),
+                (14 / SECONDS, "1"),
+                (1, "1"),
+            ],
+            prop="opacity",
+        )
     return layers
 
 
@@ -384,6 +464,14 @@ def glints():
     sparkles = ""
     for j, (x, y, scale) in enumerate(
         [
+            (-1495, 94, 0.56),
+            (-1308, 49, 0.92),
+            (-1093, 119, 0.67),
+            (-919, 80, 0.7),
+            (-727, 106, 0.68),
+            (-594, 29, 0.82),
+            (-470, 100, 0.96),
+            (-187, 60, 0.58),
             (53, 100, 0.78),
             (97, 63, 0.43),
             (270, 105, 0.53),
@@ -393,6 +481,14 @@ def glints():
             (927, 65, 0.62),
             (1005, 132, 0.87),
             (1040, 67, 0.38),
+            (1210, 126, 0.81),
+            (1358, 51, 0.68),
+            (1589, 88, 0.74),
+            (1742, 105, 0.74),
+            (1934, 39, 0.84),
+            (2120, 125, 0.56),
+            (2252, 81, 0.88),
+            (2557, 45, 0.78),
         ]
     ):
         name = f"spark{j}"
@@ -421,8 +517,15 @@ def render(calendar, night=False, still=False):
         raise ValueError("Expected a full year of contribution data.")
     tiles, street = road(calendar)
     background = rect(0, 0, WIDTH, HEIGHT, PAPER)
-    family = "".join(bird(i, len(weeks)) for i in (1, 0, 2))
-    scene = background + street + glints() + family + inversion()
+    family = "".join(bird(i) for i in (1, 0, 2))
+    # Ease the framing forward and back along the road, without sliding
+    # the birds' feet over the pavers. The road and the family share this pan.
+    anim(
+        "track", [(t / 80, move(550 * math.sin(TAU * t / 80))) for t in range(81)], duration=ROAD_SECONDS
+    )
+    walk = group(street + put(family, FAMILY_LEFT), "track")
+    fruit = group(put(inversion(), FAMILY_LEFT), "track")
+    scene = background + put(glints(), FAMILY_LEFT) + walk + fruit
     if night:
         scene += group(rect(0, 0, WIDTH, HEIGHT, PAPER), "negative")
     # Hide both full-screen difference layers together once they cancel out.
@@ -440,9 +543,9 @@ def render(calendar, night=False, still=False):
         style += "@media (prefers-reduced-motion:no-preference){" + "".join(MOTION) + "}"
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" '
+        f'width="{WIDTH // SCALE}" height="{HEIGHT // SCALE}" viewBox="0 0 {WIDTH} {HEIGHT}" '
         'font-family="ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace" '
-        'font-weight="bold" xml:space="preserve" stroke-linejoin="round">'
+        'font-weight="bold" text-rendering="geometricPrecision" xml:space="preserve" stroke-linejoin="round">'
         "<title>Woodcock crossing</title>"
         "<desc>An ASCII woodcock and two chicks rock across seven rows of contribution tiles, one column per week.</desc>"
         f"<defs>{tiles}</defs><style>{style}</style>"
