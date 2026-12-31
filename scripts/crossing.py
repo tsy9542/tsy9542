@@ -17,8 +17,12 @@ from pathlib import Path
 WIDTH, HEIGHT = 4320, 348
 SCALE = 4
 SECONDS = 16
-# Four 16-second step cycles cover one stationary calendar.
-CROSSING_SECONDS = SECONDS * 4
+# Two short walks per apple cycle, with a rocking pause after each one.
+BEAT = SECONDS / 2
+WALK_TIME = 5.5
+RAMP = 0.5
+STEPS = (5, 8, 9)
+CROSSING_SECONDS = SECONDS * 6
 SPEED = WIDTH / CROSSING_SECONDS
 INK = "#000"
 PAPER = "#fff"
@@ -132,16 +136,35 @@ APPLE = [
 ]
 
 
-def drawing(rows, left, top, w=8, h=13):
+def drawing(rows, left, top, w=8, h=13, backing=True):
     # Bind dense runs of characters together with an undertone so the
     # feathers hold their shape even at a few device pixels per line.
-    paper, letters = art(rows, left, top, w, h, stroke=1.0)
+    paper, letters = art(rows, left, top, w, h, paper=PAPER if backing else None, stroke=1.0)
     tone = ""
     for row, chars in enumerate(rows):
         for run in re.finditer(r"[@M]+|[#%]+", chars):
             shade = "#858585" if run[0][0] in "@M" else "#ccc"
             tone += rect(left + run.start() * w, top + row * h, len(run[0]) * w, h + 0.5, shade, 3)
     return paper + tone + letters
+
+
+def neck(i):
+    """Shift each row of down a fraction of the shoulder's travel. Paired
+    scales weight the displacement while keeping the type upright and intact.
+    """
+    # fraction of shoulder travel, left edge, feathers
+    if i == 0:
+        top = -137
+        rows = [(0.2, 0, "M@@@M%##%@@@@M"), (0.5, 20, "%M@M##M@@@@M"), (0.8, 52, "%M@@@@M%")]
+    else:
+        top = -72
+        rows = [(0.3, -20, "%M@@%#M@@M"), (0.75, 5, "%M@@@M%")]
+    collar = ""
+    for j, (weight, left, text) in enumerate(rows):
+        row = drawing([text], left, top + 13 * j, backing=False)
+        row = group(row, attrs=f'transform="scale({1 / weight} 1)"')
+        collar += group(group(row, f"neck{i}"), attrs=f'transform="scale({weight} 1)"')
+    return collar
 
 
 def bill(adult):
@@ -161,14 +184,17 @@ def plumage(i):
     if adult:
         left, top = -22 * 8, -228
         body = drawing(BIG_BODY, left, top + 5 * 13)
-        head = drawing(BIG_HEAD, left, top)
+        # Keep the backing inside the cheek, clear of the nape and throat.
+        head = rect(-3, -216, 125, 78, PAPER, 30)
+        head += drawing(BIG_HEAD, left, top, backing=False)
         head += put(bill(True), 118, -170, 1, 31)
         eye_x, eye_y, size = 47, -182, 1
     else:
         left, top = -9 * 8, -137
         body = drawing(SMALL_BODY, left, top + 3 * 13)
         feather = SMALL_HEAD if i == 1 else ["      .-\\/v:._", *SMALL_HEAD[1:]]
-        head = drawing(feather, left, top)
+        head = rect(-26, -128, 80, 55, PAPER, 22)
+        head += drawing(feather, left, top, backing=False)
         head += put(bill(False), 62, -95, 1, 21)
         eye_x, eye_y, size = 21, -103, 0.76
     times = [[0.12, 0.543, 0.591, 0.885], [0.225, 0.485, 0.726], [0.046, 0.335, 0.636, 0.947]][i]
@@ -188,7 +214,35 @@ def plumage(i):
     pupil = line("O", -7, -10, 14, 18, PAPER, stroke=17)
     pupil += line("O", -7, -10, 14, 18, stroke=13)
     head += put(group(pupil, name), eye_x, eye_y, size)
-    return group(body, "chest" + str(i)) + group(head, "face" + str(i))
+    return group(body, f"chest{i}") + neck(i) + group(head, f"face{i}")
+
+
+def gait(seconds, i):
+    """Return the distance in walking bouts and an independent rocking phase.
+    The two chicks each wait a moment before following the bird ahead.
+    """
+    bout, local = divmod(seconds - 0.2 * i, BEAT)
+    # Integrate a trapezoidal speed profile. The head eases to a full stop,
+    # while the body keeps rocking twice over the same pair of planted feet.
+    if local < RAMP:
+        travel = local**2 / (2 * RAMP)
+    elif local < WALK_TIME - RAMP:
+        travel = local - RAMP / 2
+    elif local < WALK_TIME:
+        travel = WALK_TIME - RAMP - (WALK_TIME - local) ** 2 / (2 * RAMP)
+    else:
+        travel = WALK_TIME - RAMP
+    if local < WALK_TIME:
+        swings = STEPS[i] * local / WALK_TIME
+    else:
+        swings = 2 * (local - WALK_TIME) / (BEAT - WALK_TIME)
+    return bout + travel / (WALK_TIME - RAMP), TAU * swings
+
+
+def offset(seconds, bouts):
+    # The outer layer advances at a constant rate so fading tracks stay put.
+    # Cancel that advance while a bird is resting.
+    return SPEED * (BEAT * bouts - seconds)
 
 
 def locomotion(i):
@@ -199,49 +253,42 @@ def locomotion(i):
     adult = i == 0
     baseline = [280, 263, 294][i]
     scale = [1, 1.08, 0.93][i]
-    # Even step counts bring both feet back to the same pose at the loop seam.
-    stride_count = [14, 22, 24][i]
-    distance = SPEED * SECONDS / scale
-    stride = distance / stride_count
+    stride = SPEED * BEAT / (scale * STEPS[i])
     # Let the adult rock back without brushing the following chick's bill.
     origin = [780, 411, 165][i]
     pivot = (0, -100 if adult else -55)
-    keys = {k: [] for k in ("bird", "chest", "footL", "footR", "shinL", "shinR")}
+    keys = {k: [] for k in ("bird", "chest", "neck", "footL", "footR", "shinL", "shinR")}
     prints = []
-    previous = 0.0
-    frames = stride_count * 16
+    previous = None
+    frames = SECONDS * 20
     for sample in range(frames + 1):
         t = sample / frames
-        a = TAU * t
-        # Let the chicks drift behind and catch up without breaking into a run.
-        x = (
-            17 * math.sin(a - i * 0.19)
-            + 7 * math.sin(2 * a - i * 0.41)
-            + (3.5 + i * 2.5) * math.cos(3 * a + i * 0.58)
-        )
-        if i == 2:
-            x -= 16 * max(0, math.sin(2 * a - 0.5)) ** 4
-        progress = (distance * t + x / scale) / stride + [0.08, 0.71, 0.37][i]
-        phase = TAU * progress
+        seconds = t * SECONDS
+        bouts, phase = gait(seconds, i)
+        x = offset(seconds, bouts)
+        # Stop halfway through double support so neither foot is in the air.
+        progress = STEPS[i] * bouts + 0.025
         # Ease backwards as the foot plants, then swing through a little faster
         # as the other foot passes. The bill stays level throughout the stride.
         rock = -math.sin(phase - 0.22 * math.sin(phase))
         hop = 0
         if i:
-            for when in [0.168, 0.51, 0.629] if i == 1 else [0.106, 0.25, 0.282, 0.556, 0.842]:
+            for when in [0.168, 0.629] if i == 1 else [0.106, 0.25, 0.282, 0.556, 0.842]:
                 hop += (6 + 2 * i) * max(0, 1 - ((t - when) / 0.013) ** 2)
         # The last chick leaves a faint track. Sample the end of each
         # stance once, alternating sides and skipping the airborne steps.
-        if i == 2 and sample and int(progress) > int(previous) and not hop:
+        stance = math.floor(progress - 0.05)
+        if i == 2 and previous is not None and stance > previous and not hop:
             side = 1 if int(progress) % 2 else -1
             lift_x = x + scale * ((-0.52 - progress % 1) * stride + side * 6 + 10)
             prints.append((t, lift_x, side))
-        previous = progress
+        previous = stance
         dx = (35 if adult else 18) * rock
         dy = (3.5 if adult else 2.5) * math.cos(phase) - hop
         pitch = (4.5 if adult else 5) * rock
         keys["bird"].append((t, move(x / scale)))
         keys["chest"].append((t, move(dx, dy, pitch)))
+        keys["neck"].append((t, f"translateX({n(dx)}px)"))
         # Rotate both hip joints with the torso before solving for the legs.
         radians = math.radians(pitch)
         c, s = math.cos(radians), math.sin(radians)
@@ -341,12 +388,14 @@ def road(calendar):
 
 
 def crossing(family):
-    """Wrap at the edges while the apple is offscreen, at 46 seconds.
+    """Wrap at the edges while the apple is offscreen, at 62 seconds.
     The nearby copies show only the portions beyond either end of the road.
     """
-    start = -375
-    lead = 18
-    start_pose = start + SPEED * lead
+    # The edge falls between the chicks and just beyond the adult's bill
+    # on consecutive stops, keeping all three faces in view as they rock.
+    lead = 34
+    start_pose = 1132
+    start = start_pose - SPEED * lead
     POSE.append(f".walk{{transform:translateX({n(start_pose)}px)}}")
     MOTION.append(
         f".walk{{animation:walk {CROSSING_SECONDS}s linear -{lead}s infinite}}"
@@ -422,8 +471,10 @@ def inversion():
         # Keep the layer shallow to avoid rasterizing a huge offscreen fruit.
         frames = []
         for t, x, y, s, angle in poses:
+            # Follow each chick on the way down to its crown.
+            x += offset(t, gait(t, 2 if x < 320 else 1)[0])
             stretch = max(1, s / 23)
-            pose = f"translate({x}px,{y}px) scaleX({stretch}) rotate({angle}deg) scale({min(s, 23)})"
+            pose = f"translate({n(x)}px,{y}px) scaleX({stretch}) rotate({angle}deg) scale({min(s, 23)})"
             frames.append((t / SECONDS, pose))
         anim(name, frames)
         _, letters = art(APPLE, -54, -55, 8.5, 13.5, PAPER, None)
