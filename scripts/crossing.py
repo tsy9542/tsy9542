@@ -90,9 +90,9 @@ BIG_HEAD = [
     "                        .:+%@@@%+:.",
     "                      .+M@  M@  #@@%,",
     "                     .M@@@%  M@  %@@@*",
-    "                     *@@@@@      #@@@M",
-    "                     M@@@@:       M@@M",
-    "                     #@@@#+.     .%@@%",
+    "                     *@@@@    #M@@@@@M",
+    "                     M@@@@%+:#%M@@@@@M",
+    "                     #@@@#%+::+#%@@@@%",
     "                     .%@@@M%///#@@@@%",
 ]
 BIG_BODY = [
@@ -110,8 +110,8 @@ BIG_BODY = [
 SMALL_HEAD = [
     "      .%>^\\^._",
     "     +M@@  %@@@*",
-    "     %@@@M     M%",
-    "     M@@@@     M@",
+    "     %@@@M   #MM%",
+    "     M@@@@#:+%M@@",
     "     +%@@@@%//@@+",
 ]
 SMALL_BODY = [
@@ -165,14 +165,14 @@ def plumage(i):
         body = drawing(BIG_BODY, left, top + 5 * 13)
         head = drawing(BIG_HEAD, left, top)
         head += put(bill(True), 118, -170, 1, 31)
-        eye_x, eye_y, size = 33, -194, 1.26
+        eye_x, eye_y, size = 47, -182, 1
     else:
         left, top = -9 * 8, -137
         body = drawing(SMALL_BODY, left, top + 3 * 13)
         feather = SMALL_HEAD if i == 1 else ["      .-\\/v:._", *SMALL_HEAD[1:]]
         head = drawing(feather, left, top)
         head += put(bill(False), 62, -95, 1, 21)
-        eye_x, eye_y, size = 11, -114, 0.94
+        eye_x, eye_y, size = 21, -103, 0.76
     times = [[0.12, 0.543, 0.591, 0.885], [0.225, 0.485, 0.726], [0.046, 0.335, 0.636, 0.947]][i]
     keys = [(0, "scaleY(1)")]
     for t in times:
@@ -186,11 +186,10 @@ def plumage(i):
         )
     name = "blink" + str(i)
     anim(name, keys + [(1, "scaleY(1)")])
-    pupil = line("O", 4, -17, 28, 30, PAPER, stroke=14)
-    pupil += line("O", 4, -17, 28, 30, stroke=7)
-    pupil += line(".", 7, -16, 13, 15, PAPER, stroke=3)
-    pupil += line(".", 18, -4, 9, 9, PAPER, stroke=1.6)
-    head += put(group(pupil, name), eye_x, eye_y + 14 * size, size)
+    # A small, solid O sits high on the head, with a narrow feather margin.
+    pupil = line("O", -7, -10, 14, 18, PAPER, stroke=17)
+    pupil += line("O", -7, -10, 14, 18, stroke=13)
+    head += put(group(pupil, name), eye_x, eye_y, size)
     return group(body, "chest" + str(i)) + group(head, "face" + str(i))
 
 
