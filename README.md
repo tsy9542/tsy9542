@@ -1,4 +1,4 @@
-# Hi, I’m Seren Tsai ✦
+# Hi, I’m Seren Tsai.
 
 **English** · [繁體中文](https://github.com/tsy9542/tsy9542/blob/main/README.zh-TW.md)
 
