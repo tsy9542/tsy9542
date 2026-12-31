@@ -2,7 +2,7 @@
 
 **English** · [繁體中文](https://github.com/tsy9542/tsy9542/blob/main/README.zh-TW.md)
 
-### Two tools I built
+### Tools I built
 
 - **[Yoin](https://madebyseren.com/yoin-graph/?lang=en#frieren)**　Start with *Frieren*. Choose “Adventure” or “Farewell” to find your next anime.
 - **[OTOHA](https://otoha-jpop-studio.tsy9542.workers.dev/)**　Loop a line from a J-pop song, sing along, and see how Japanese verbs change form. [English guide](https://madebyseren.com/en/projects/otoha/)
