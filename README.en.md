@@ -10,7 +10,8 @@
 [Website](https://madebyseren.com/en/) · [Research notes](https://madebyseren.com/en/blog/) · [All projects](https://madebyseren.com/en/projects/)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/snake-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/snake.svg">
-  <img width="100%" alt="A golden snake eats the blue squares on Seren’s GitHub contribution graph for the past year." src="https://raw.githubusercontent.com/tsy9542/tsy9542/output/snake.svg">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock-dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock-dark.svg">
+  <img width="100%" alt="An ASCII woodcock and two chicks bob across my GitHub contribution tiles. A tumbling apple flips black and white." src="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock.svg">
 </picture>

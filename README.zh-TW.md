@@ -10,7 +10,8 @@
 [個人網站](https://madebyseren.com/) · [全部筆記](https://madebyseren.com/blog/) · [全部作品](https://madebyseren.com/projects/) · [English site](https://madebyseren.com/en/)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/snake-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/snake.svg">
-  <img width="100%" alt="金色貪吃蛇沿著 Seren 過去一年的 GitHub 貢獻圖，逐格吃掉藍色方塊。" src="https://raw.githubusercontent.com/tsy9542/tsy9542/output/snake.svg">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock-dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock-dark.svg">
+  <img width="100%" alt="一隻大山鷸帶著兩隻小山鷸，搖搖擺擺走過 GitHub 貢獻格鋪成的路。蘋果翻轉，黑白字元對調。" src="https://raw.githubusercontent.com/tsy9542/tsy9542/output/woodcock.svg">
 </picture>
